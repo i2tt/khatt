@@ -72,14 +72,14 @@ Khatt never runs automatically. In Claude Code it is marked `disable-model-invoc
 - Pasted code: `/khatt` and paste the code
 - A file or folder: `/khatt src/billing.py`
 - Check only: `/khatt check src/billing.py without editing`
-- While writing new code: `/khatt while you write this`, for that request only
+- Build then clean: `/khatt build me a landing page`. The model builds the whole thing first and checks it works, then cleans only the files it wrote, then checks again and undoes any cleanup edit that broke something
 - To match a style: point at a file you like and the skill will follow it over the default rules
 
 ## Modes
 
 - Pasted code returns the rewritten code, a list of changes with pattern numbers, and a line confirming behavior did not change
 - File mode reads the whole file and its neighbors, edits in place, runs the project's tests or linter when it has them, and reports which parts it reviewed and which it did not cover
-- Writing mode applies the rules to new code, a commit message, or a pull request when you ask for it, without touching existing code
+- Build mode finishes and verifies the whole task first, then runs one cleanup pass on the files the task created or changed, then verifies again
 - Review mode returns each tell with its file, line, pattern number, and strength, without editing
 
 ## Method

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+Release date 2026-12-04
+
+- Build mode replaces writing mode: when asked to build something with khatt, the model finishes the whole task and confirms it works before any cleanup, then cleans only the files it created or changed, checks again, and undoes any cleanup edit that broke a check
+
 ## 1.4.1
 
 Release date 2026-12-04
