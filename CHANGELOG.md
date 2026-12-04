@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0
+
+Release date 2026-12-04
+
+- Patterns 7, 8, and 9 no longer remove error handling, checks, or fallbacks that real input can reach, which could turn working code into code that crashes
+- New rules at the top of section B: keep by default, name where each guarded value comes from, treat types on outside data as unproven, narrow before deleting, and never grow the crash surface
+- Pattern 7 keeps broad catches inside loops, workers, request handlers, and `main`, and narrows swallowing handlers instead of deleting them
+- Pattern 8 requires reading every caller before removing a check, and shows where the example changes behavior on `null` and missing fields
+- Pattern 9 requires evidence that a value is required before replacing a fallback with direct access
+- Embedded mode no longer strips existing guards, the self-check step verifies every removed guard, and review mode marks §7 to §9 findings as verify before removing
+
 ## 1.2.0
 
 Release date 2026-11-17

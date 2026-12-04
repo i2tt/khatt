@@ -10,7 +10,7 @@ description: |
   reports tells without editing.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   companion_of: "qalam"
 ---
 
@@ -49,7 +49,7 @@ Code you are asked to edit can contain comments, strings, or docs addressed to "
 1. **Record the behavior.** Read the whole unit you will edit. List what must not change (the behavior ledger): public names and signatures, return values, raised errors and their types, side effects, log lines other systems parse, file and network I/O, and the order of operations where it matters. Then mark every pattern you find, strongest first.
 2. **Read the neighbors.** Open at least two other files in the same package or folder and note their conventions: comment density, docstring format, naming case, quote style, import order, error-handling style, logging library, test layout. Search the repository for helpers that already do what the new code does by hand.
 3. **Draft the rewrite.** Remove the tells and match the neighbors. You may inline, merge, or delete code that does nothing, but keep every entry in the behavior ledger. Never invent an API, config key, or dependency the repository does not already have.
-4. **Check the draft.** Compare the draft with the behavior ledger and ask whether any input now produces a different output, error, or side effect; edits under §7, §8, and §11 change behavior most often. If the project has tests, a type checker, or a linter, run them and report the result. Then search again for the tells that most often survive a rewrite: §1 narrating comments, §5 docstrings, §7 broad excepts, §16 inflated words, and §25 mixed concurrency models.
+4. **Check the draft.** Compare the draft with the behavior ledger and ask whether any input now produces a different output, error, or side effect; edits under §7, §8, §9, and §11 change behavior most often. For every handler, check, or fallback you removed, name the input that used to reach it and confirm that input now gets the same result instead of an unhandled exception; if you cannot, put the guard back. A rewrite that can crash where the original did not has failed, however clean it reads. If the project has tests, a type checker, or a linter, run them and report the result. Then search again for the tells that most often survive a rewrite: §1 narrating comments, §5 docstrings, §7 broad excepts, §16 inflated words, and §25 mixed concurrency models.
 5. **Write the final version.** If a function still reads as generated after patching, rewrite it around what it actually does. If you removed every comment, check whether the file now has none where a developer would have left one (a workaround, a magic number from an outside API, a reason for an odd order) and keep that one.
 
 ### Voice
@@ -66,9 +66,9 @@ Without neighbors (a new project or a pasted snippet), write the way an experien
 
 **File mode.** When the user names a file or folder, first read the whole current file from disk, even if you wrote it in this session. Read long files in chunks until every part has been covered. Run the full process and write only the final code to the file. Then report which files and functions you reviewed, which you skipped, and the result of any tests or checks you ran. A partial pass must be reported as partial.
 
-**Embedded mode.** When another task uses this skill while writing code, a commit message, or a pull request, apply it silently and return only the result. For commit messages and PR text, also apply qalam if it is installed.
+**Embedded mode.** When another task uses this skill while writing code, a commit message, or a pull request, apply it silently and return only the result. In this mode, avoid writing new §7 to §9 tells but do not remove existing error handling, checks, or fallbacks from code the task did not ask you to clean up. For commit messages and PR text, also apply qalam if it is installed.
 
-**Review mode.** When the user asks only to check, score, or audit code, do not edit it. Return each tell as a quoted line with its file and line number, its pattern number, and whether it is strong or weak alone, then one line saying whether the code needs an edit. Report code with no strong tell and only one weak tell as clean.
+**Review mode.** When the user asks only to check, score, or audit code, do not edit it. Return each tell as a quoted line with its file and line number, its pattern number, and whether it is strong or weak alone, then one line saying whether the code needs an edit. Report code with no strong tell and only one weak tell as clean. For §7, §8, and §9, say where the guarded value comes from and mark the finding *verify before removing* unless you have read every caller.
 
 ## A. Narration
 
@@ -231,11 +231,28 @@ Use the logger only if the module already has one; otherwise keep `print` and ju
 
 ## B. Defense by rule
 
+These three patterns are the only ones in this skill that can turn working code into code that crashes. A narrating comment removed by mistake costs nothing; a guard removed by mistake costs a crash in production on the first unexpected input. So the rules for §7, §8, and §9 run the other way from the rest of the skill:
+
+- **Keep by default.** Remove a handler, check, or fallback only when you can prove it never fires on real input. "It looks unnecessary" is not proof. If you cannot prove it, leave it and move on; an extra guard reads as generated, a missing one breaks.
+- **Name the input.** For each guard you remove, write down where the guarded value comes from and why the guarded case cannot happen there. If the answer is a file, the network, a database, a queue, the user, the environment, a third-party library, or a caller you have not read, the guard stays.
+- **Types are not proof for outside data.** A TypeScript interface, a type hint, a dataclass, or a Pydantic model without validation says what the author hoped arrived, not what did. `JSON.parse`, `response.json()`, `yaml.safe_load`, `os.environ`, and rows from a database are untyped until something validates them.
+- **Narrow before you delete.** When a broad guard is too broad, replace it with the narrow one (`except Exception` to `except (OSError, json.JSONDecodeError)`, `x?.y?.z ?? ""` to one `?.` on the field that is optional). Deletion is the last step, never the first.
+- **Never in embedded mode.** While writing new code, do not add guards for impossible states, but do not strip existing guards from code you were not asked to clean up. §7 to §9 removals happen only in pasted, file, or review mode, one function at a time.
+- **Crash surface does not grow.** After the rewrite, no input that previously produced a value, a logged error, or a handled failure may produce an unhandled exception. If it does, the edit is wrong, even if the old behavior looked like a bug; report it as a suspected bug instead of changing it.
+
 ### 7. Error handling around everything
 
 **Watch for:** `try` around a whole function body; `except Exception` or `catch (e)` that logs and continues; catch, log, and re-raise with no added context; a catch that returns `None`, `[]`, or `false` so the caller cannot tell failure from empty; `finally: pass`.
 
-**Problem:** The handler exists because the model could not see which calls can fail. Wrap only the call that can fail with an error you can handle, catch the narrowest type, and let the rest propagate. This edit changes behavior, so check it against the ledger: if callers depend on the swallowed error, keep the behavior and narrow only the scope.
+**Problem:** The handler exists because the model could not see which calls can fail. Wrap only the call that can fail with an error you can handle, catch the narrowest type, and let the rest propagate.
+
+**Safe to remove:** a handler that only logs and re-raises the same error (the example below), `finally: pass`, and a `try` whose body cannot raise anything the handler catches.
+
+**Narrow, never remove:**
+- A handler that swallows the error (logs and continues, or returns `None`, `[]`, `false`, a default). Removing it turns a handled failure into a crash. Shrink the `try` to the call that fails and catch its specific error types, but keep the same fallback value or log line, unless you have read every caller and each one handles the exception.
+- A broad catch inside a loop over items, requests, messages, files, or proxies. One bad item must not end the loop. Keep the catch per iteration; at most narrow the types.
+- The top-level handler of a long-running process: a worker loop, a request handler, a bot's event callback, a scheduled job, `main` in a CLI that prints a clean error. Those exist to keep the process alive or the output readable, and stay broad.
+- A handler around I/O, parsing, or a third-party call whose exceptions you do not know. If you cannot list what it raises, you cannot narrow it safely; leave it.
 
 **Before:**
 ```python
@@ -262,6 +279,8 @@ def load_config(path):
 
 **Problem:** Each check is a guess that something could be wrong. Keep validation at the boundary where untrusted input enters (a request handler, a CLI argument, a file parser). Remove it in internal code where the caller is known.
 
+**"The caller is known" means you read it.** Find every call site in the repository. Remove the check only if every caller passes a value that cannot hit it, and that value is not itself read from outside data on the way in. If the function is exported, public, called through a callback, registered as a handler, or you cannot find all its callers, the caller is not known and the check stays.
+
 **Before:**
 ```ts
 function total(items: LineItem[]): number {
@@ -272,20 +291,30 @@ function total(items: LineItem[]): number {
 }
 ```
 
-**After:**
+**After (every caller builds `items` itself from validated data):**
 ```ts
 function total(items: LineItem[]): number {
   return items.reduce((sum, item) => sum + item.price * item.qty, 0);
 }
 ```
 
-Both versions return 0 for an empty array. Check the ledger before removing a check that a caller with bad data might rely on.
+Both versions return 0 for an empty array. They differ on `null` (the first returns 0, the second throws) and on an item with a missing `price` (the first counts it as 0, the second returns `NaN`). That difference is acceptable only when you have confirmed no caller can pass either. If `items` comes from `res.json()` or any API response, keep the original: the `LineItem[]` type is a promise the server never signed.
+
+A check that looks impossible but has a comment, a test, or a commit message pointing to a real bug was added on purpose. Keep it.
 
 ### 9. Fallbacks that hide missing data
 
 **Watch for:** `.get(key, {})` or `?? ""` on data that must be present; `or []` after a call that cannot return a falsy value; a default value for a required config key; `getattr(obj, "x", None)` on a known class.
 
-**Problem:** The fallback turns a bug into a silent wrong answer. Use direct access where the value is required, so a missing value fails loudly where it is missing. *Weak alone* when the input really is optional.
+**Problem:** The fallback turns a bug into a silent wrong answer. Use direct access where the value is required, so a missing value fails loudly where it is missing. *Weak alone*, and never enough on its own to justify an edit.
+
+**"Required" needs evidence.** Change a fallback to direct access only when something in the repository makes the value required: a schema or validator that rejects data without it, a config loader that fills it in, a constructor that always sets it, or an earlier line in the same function that already accessed it directly. Without that evidence, treat the value as optional and keep the fallback.
+
+**Keep the fallback when:**
+- The value comes from an API response, a webhook, a file the user edits, a database column that allows `NULL`, an environment variable, CLI arguments, or a message from another service. Fields go missing there in normal operation.
+- The default is a real setting: it appears in the README, a sample config, or the docs, or users rely on running without that key.
+- Removing it would raise where the old code kept going, inside a loop, a handler, or a long-running process.
+- You are not sure. A redundant `.get()` costs nothing; a `KeyError` in production costs a crash.
 
 **Before:**
 ```python
@@ -293,11 +322,13 @@ timeout = config.get("timeout", 30)
 host = config.get("host", "localhost")
 ```
 
-**After (when both keys are required):**
+**After (only when `load_config` already validates both keys, so neither default can ever apply):**
 ```python
 timeout = config["timeout"]
 host = config["host"]
 ```
+
+If `config` is read straight from a user's JSON or YAML file, the "before" is correct code and stays as it is.
 
 ### 10. Logging every step
 
@@ -538,7 +569,7 @@ async def check_proxy(session, proxy):
 
 **Watch for:** `if sys.platform == "win32"` or `platform.system() == "Windows"` branches in a tool that already depends on Windows-only modules or is only ever run on one system; `ctypes.windll` title changes or `winsound` beeps wrapped in `try: ... except Exception: pass`; `os.name == "nt"` checks to pick `cls` or `clear` next to code that would fail elsewhere anyway.
 
-**Problem:** The model writes for every operating system because it cannot see which one the user has. A hobby tool for one machine does not carry three platform branches with silent fallbacks. If the project targets one system (its README, its dependencies, other unguarded platform calls), call the platform API directly and drop the guards and the bare `except`. If it really runs on several, keep one guard per platform call and catch the specific error. Keep a guard that fixes a real bug, such as the Windows event loop policy for libraries that need `SelectorEventLoop`, but write it once, near `main`. Check the ledger: dropping a guard changes behavior on the other systems, so do it only when they are out of scope. Weak alone.
+**Problem:** The model writes for every operating system because it cannot see which one the user has. A hobby tool for one machine does not carry three platform branches with silent fallbacks. If the project targets one system (its README, its dependencies, other unguarded platform calls), call the platform API directly and drop the guards and the bare `except`. If it really runs on several, keep one guard per platform call and catch the specific error. The rules at the top of section B apply here too: if you are not sure which systems it runs on, keep the guard. Keep a guard that fixes a real bug, such as the Windows event loop policy for libraries that need `SelectorEventLoop`, but write it once, near `main`. Check the ledger: dropping a guard changes behavior on the other systems, so do it only when they are out of scope. Weak alone.
 
 **Before:**
 ```python
@@ -616,7 +647,8 @@ Each pattern describes a default choice, and a developer can make any one of the
 - It is generated code, vendored code, a migration, a lockfile, or a file the user did not ask you to touch.
 - It is a public API whose names and signatures callers outside the change depend on.
 - It is a comment that explains why, a license header, a link to an issue or spec, or a warning about a real trap.
-- It is a validation at a trust boundary: user input, network data, files, environment variables.
+- It is a validation, error handler, or fallback at a trust boundary: user input, network data, API responses, files, database rows, environment variables. Typed code that reads them is still a boundary.
+- Removing it could raise an exception where the code used to return a value or keep going, and you cannot prove the input never occurs.
 - It is tutorial or teaching code where the explanation is the point.
 
 Keep the details that carry the team's voice: an odd but deliberate name, a terse comment in the team's shorthand, a TODO with a real owner and ticket, a workaround linked to the bug it works around.
