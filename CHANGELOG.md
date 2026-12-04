@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+Release date 2026-12-04
+
+- Runs only when asked: marked `disable-model-invocation` for Claude Code, so it starts with `/khatt`, and tells other agents never to apply it on their own
+- Embedded mode, which applied the rules silently during other tasks, is replaced by a writing mode that runs only on request and never touches existing code
+- The narrowing rule no longer suggests dropping optional chaining from a chain, which could crash on a missing field
+- Pattern 7 keeps a log-and-re-raise handler when nothing above it logs the error
+- Pattern 13 warns that `== True`, `== False`, and `!= null` are not the same test as their short forms on non-bool values
+- The README example no longer removes a handler that swallows errors, which contradicted pattern 7
+
 ## 1.3.0
 
 Release date 2026-12-04

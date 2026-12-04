@@ -31,7 +31,7 @@ def process_data(data):
         return processed_data
     except Exception as e:
         print(f"❌ An error occurred: {e}")
-        return []
+        raise
 ```
 
 After
@@ -41,13 +41,17 @@ def normalize_tags(tags):
     return [t.strip().lower() for t in tags]
 ```
 
-The rewrite removes the docstring that repeats the signature, the step comments, the comments that restate each line, the broad except that hid errors behind an empty list, and the emoji. It renames the function after what it does. It keeps the one thing the code does
+The rewrite removes the docstring that repeats the signature, the step comments, the comments that restate each line, the broad except that only printed and re-raised, and the emoji. It renames the function after what it does, which it does only when every caller is part of the change. It keeps the one thing the code does
+
+A handler that swallows the error, such as `return []` in place of `raise`, would stay. Khatt narrows it to the call that fails but keeps the empty list, because removing it would turn a handled failure into a crash
 
 ## What it does not do
 
 - It never adds bugs, typos, or sloppy formatting to make code look human
 - It never changes behavior without saying so. It records public names, return values, errors, and side effects before editing and checks the rewrite against them
 - It never invents an API, config key, dependency, or a reason for a comment
+- It never removes error handling, a check, or a fallback that real input can reach. Data from files, the network, APIs, databases, the environment, or the user keeps its guards, even when the code is typed
+- It never runs on its own. It works only when you ask for it
 
 ## Installation
 
@@ -63,17 +67,19 @@ For any other agent that supports skills, place SKILL.md inside a folder named k
 
 ## Usage
 
-- Pasted code: write "use khatt on this code" and paste the code
-- A file or folder: write "use khatt on src/billing.py"
-- Check only: write "check this code with khatt without editing"
-- While writing new code: write "use khatt while you write this" and the skill applies silently
+Khatt never runs automatically. In Claude Code it is marked `disable-model-invocation`, so the model cannot load it by itself; start it yourself with `/khatt`. In other agents, ask for it by name.
+
+- Pasted code: `/khatt` and paste the code
+- A file or folder: `/khatt src/billing.py`
+- Check only: `/khatt check src/billing.py without editing`
+- While writing new code: `/khatt while you write this`, for that request only
 - To match a style: point at a file you like and the skill will follow it over the default rules
 
 ## Modes
 
 - Pasted code returns the rewritten code, a list of changes with pattern numbers, and a line confirming behavior did not change
 - File mode reads the whole file and its neighbors, edits in place, runs the project's tests or linter when it has them, and reports which parts it reviewed and which it did not cover
-- Embedded mode applies the rules silently when another task writes code, a commit message, or a pull request
+- Writing mode applies the rules to new code, a commit message, or a pull request when you ask for it, without touching existing code
 - Review mode returns each tell with its file, line, pattern number, and strength, without editing
 
 ## Method
@@ -149,7 +155,8 @@ The skill also warns against overcorrecting: code with every comment stripped, e
 - Generated code, vendored code, migrations, and lockfiles
 - Public APIs that callers outside the change depend on
 - Comments that explain why, license headers, and links to issues
-- Validation at a trust boundary such as user input, network data, or files
+- Validation, error handling, or fallbacks at a trust boundary such as user input, network data, API responses, files, or environment variables
+- Any guard whose removal could raise an exception where the code used to return a value or keep going
 - Tutorial code where the explanation is the point
 
 ## Repository layout
