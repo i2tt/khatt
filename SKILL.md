@@ -11,7 +11,7 @@ description: |
 disable-model-invocation: true
 license: MIT
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
   companion_of: "qalam"
 ---
 
@@ -69,7 +69,7 @@ Without neighbors (a new project or a pasted snippet), write the way an experien
 
 **File mode.** When the user names a file or folder, first read the whole current file from disk, even if you wrote it in this session. Read long files in chunks until every part has been covered. Run the full process and write only the final code to the file. Then report which files and functions you reviewed, which you skipped, and the result of any tests or checks you ran. A partial pass must be reported as partial.
 
-**Writing mode.** When the user asks you to use khatt while writing new code, a commit message, or a pull request, write the new code without the tells and return only the result. Do not touch existing code the user did not point at, and do not remove existing error handling, checks, or fallbacks in this mode. For commit messages and PR text, also apply qalam if it is installed. This mode lasts for that request only.
+**Writing mode.** When the user asks you to use khatt while writing new code, a commit message, or a pull request, write the new code without the tells and return only the result. Do not touch existing code the user did not point at, and do not remove existing error handling, checks, or fallbacks in this mode. For commit messages and PR text, apply qalam only if the user asked for it too. This mode lasts for that request only.
 
 **Review mode.** When the user asks only to check, score, or audit code, do not edit it. Return each tell as a quoted line with its file and line number, its pattern number, and whether it is strong or weak alone, then one line saying whether the code needs an edit. Report code with no strong tell and only one weak tell as clean. For §7, §8, and §9, say where the guarded value comes from and mark the finding *verify before removing* unless you have read every caller.
 
@@ -510,7 +510,7 @@ The model writes in a style that suits any project, so it often fits none. Act o
 
 **Watch for:** "feat: Add comprehensive user authentication system with robust error handling"; a bullet for every file touched; "This PR introduces...", "Key changes:", "Summary of changes"; emoji; a closing line about benefits.
 
-**Problem:** The message describes the diff the reader can already see and praises it. Match the repository's commit history: its prefix convention, its length, its tense. State what changed in behavior and why, in one line if the change is small. Apply qalam to the prose if it is installed.
+**Problem:** The message describes the diff the reader can already see and praises it. Match the repository's commit history: its prefix convention, its length, its tense. State what changed in behavior and why, in one line if the change is small. If the user also asked for qalam, apply it to the prose.
 
 **Before:**
 ```

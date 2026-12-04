@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+Release date 2026-12-04
+
+- No longer applies qalam on its own to commit messages and PR text; it does so only when the user asks for qalam too
+
 ## 1.4.0
 
 Release date 2026-12-04
